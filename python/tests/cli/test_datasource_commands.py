@@ -289,6 +289,23 @@ PREVIEW = {
 }
 
 
+def test_preview_without_table_keeps_connector_output(data_source):
+    data_source.get_data.return_value.to_dict.return_value = {"cached": "data"}
+    result = invoke("--json", "datasource", "preview", "sf")
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout) == {"cached": "data"}
+    data_source.get_data.assert_called_once_with()
+    data_source.get_tables.assert_not_called()
+
+
+@pytest.mark.parametrize("flag", ["--database", "--schema"])
+def test_preview_qualifiers_require_a_table(data_source, flag):
+    result = invoke("datasource", "preview", "sf", flag, "scope")
+    assert result.exit_code == 2, result.output
+    assert "require a TABLE" in result.output
+    data_source.get_data.assert_not_called()
+
+
 def test_preview_reads_the_named_table(data_source):
     _, users = _listed(
         data_source,

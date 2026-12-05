@@ -222,7 +222,8 @@ hops datasource list
 hops datasource info <name>
 hops datasource databases <name>
 hops datasource tables <name> --database X
-hops datasource preview <name> <table> [--database X]
+hops datasource preview <name> <table> [--database X]  # Preview a selected table
+hops datasource preview <name>             # Connector-level preview where supported
 hops datasource delete <name> --yes
 ```
 

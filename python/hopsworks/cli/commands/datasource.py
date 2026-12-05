@@ -2608,7 +2608,7 @@ def connector_tables(ctx: click.Context, name: str, database: str | None) -> Non
 
 @datasource_group.command("preview")
 @click.argument("name")
-@click.argument("table")
+@click.argument("table", required=False)
 @click.option("--database", help="Database the table lives in (connector-dependent).")
 @click.option(
     "--schema",
@@ -2618,24 +2618,36 @@ def connector_tables(ctx: click.Context, name: str, database: str | None) -> Non
 def connector_preview(
     ctx: click.Context,
     name: str,
-    table: str,
+    table: str | None,
     database: str | None,
     schema: str | None,
 ) -> None:
-    """Show the first rows of a table read through a data source.
+    """Preview TABLE, or read the connector directly when TABLE is omitted.
 
     Args:
         ctx: Click context.
         name: Data source name.
-        table: Table to preview, as `hops datasource tables` lists it, or the path of a file in an object store.
+        table: Optional table to preview, as `hops datasource tables` lists it, or the path of a file in an object store.
         database: Database that contains the table.
         schema: Schema that contains the table.
     """
-    source = _table(_data_source(ctx, name), name, table, database, schema)
+    if table is None and (database is not None or schema is not None):
+        raise click.UsageError("--database and --schema require a TABLE.")
+    source = _data_source(ctx, name)
+    if table is not None:
+        source = _table(source, name, table, database, schema)
     try:
         data = source.get_data()
     except Exception as exc:  # noqa: BLE001
         raise click.ClickException(f"Preview failed: {exc}") from exc
+    if table is None:
+        # Keep the original connector-level output for callers of "preview NAME".
+        if output.JSON_MODE:
+            to_dict = getattr(data, "to_dict", None)
+            output.print_json(to_dict() if callable(to_dict) else str(data))
+        else:
+            click.echo(str(data))
+        return
     features = data.features if data else []
     preview = data.preview if data else []
     # Each row holds its cells as {"value0": column, "value1": value}, in the order of the features.
