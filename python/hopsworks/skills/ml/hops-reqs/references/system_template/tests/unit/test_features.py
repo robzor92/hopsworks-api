@@ -95,8 +95,15 @@ def test_benchmark_records_the_backfill_it_submitted(tmp_path, monkeypatch):
         if args[:2] == ("job", "history"):
             return json.dumps([{"ID": 42, "FINAL": "FAILED", "DURATION_S": 140}])
         assert args == (
-            "job", "backfill", "features-job",
-            "--start-time", "start", "--end-time", "end", "--wait", "--json",
+            "job",
+            "backfill",
+            "features-job",
+            "--start-time",
+            "start",
+            "--end-time",
+            "end",
+            "--wait",
+            "--json",
         )
         return json.dumps({"id": 41, "final_status": "SUCCEEDED", "duration_s": 8})
 
