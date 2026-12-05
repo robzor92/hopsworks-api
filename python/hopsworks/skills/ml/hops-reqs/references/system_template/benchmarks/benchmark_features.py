@@ -76,23 +76,24 @@ def main(argv: list[str] | None = None) -> int:
     pipeline = next(p for p in system["features"]["pipelines"] if p["name"] == args.pipeline)
     job = pipeline["job"]["name"]
     started = time.monotonic()
-    _hops(
-        "job",
-        "backfill",
-        job,
-        "--start-time",
-        args.start,
-        "--end-time",
-        args.end,
-        "--wait",
+    execution = json.loads(
+        _hops(
+            "job",
+            "backfill",
+            job,
+            "--start-time",
+            args.start,
+            "--end-time",
+            args.end,
+            "--wait",
+            "--json",
+        )
     )
     wall_s = time.monotonic() - started
-    history = json.loads(_hops("job", "history", job, "--json"))
-    latest = history[0] if history else {}
-    duration_s = (
-        latest.get("DURATION_S") if isinstance(latest.get("DURATION_S"), int) else round(wall_s)
-    )
-    final = latest.get("FINAL") or latest.get("final_status")
+    duration_s = execution["duration_s"]
+    if not isinstance(duration_s, int):
+        duration_s = round(wall_s)
+    final = execution["final_status"]
 
     inference_job = ((system.get("inference") or {}).get("batch") or {}).get("job") or {}
     gap_s = cron_gap_s(
@@ -108,7 +109,7 @@ def main(argv: list[str] | None = None) -> int:
     result = {
         "run_id": args.run_id,
         "commit": commit,
-        "execution": latest.get("ID") or latest.get("id"),
+        "execution": execution["id"],
         "kind": "full_window",
         "window": [args.start, args.end],
         "full_window_s": duration_s,

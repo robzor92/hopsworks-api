@@ -78,3 +78,31 @@ def test_the_feature_window_must_land_before_inference_fires():
     assert not bench.fits(5000, gap)
     assert bench.cron_gap_s("0 0 4 1 * ?", "0 0 2 1 * ?") is None
     assert bench.cron_gap_s("0 */5 * * * ?", "0 0 4 1 * ?") is None
+
+
+def test_benchmark_records_the_backfill_it_submitted(tmp_path, monkeypatch):
+    import json
+
+    bench = _features_benchmark()
+    monkeypatch.setattr(bench, "ROOT", tmp_path)
+    (tmp_path / "system.yaml").write_text(
+        "features:\n  pipelines:\n  - name: orders\n    job:\n"
+        "      name: features-job\n      schedule: {cron: '0 0 2 * * ?'}\n"
+        "inference:\n  batch:\n    job:\n      schedule: {cron: '0 30 2 * * ?'}\n"
+    )
+
+    def hops(*args):
+        if args[:2] == ("job", "history"):
+            return json.dumps([{"ID": 42, "FINAL": "FAILED", "DURATION_S": 140}])
+        assert args == (
+            "job", "backfill", "features-job",
+            "--start-time", "start", "--end-time", "end", "--wait", "--json",
+        )
+        return json.dumps({"id": 41, "final_status": "SUCCEEDED", "duration_s": 8})
+
+    monkeypatch.setattr(bench, "_hops", hops)
+    assert bench.main(["orders", "--start", "start", "--end", "end", "--run-id", "check"]) == 0
+    result = json.loads((tmp_path / "runs/check/result.json").read_text())
+    assert result["execution"] == 41
+    assert result["succeeded"] is True
+    assert result["full_window_s"] == 8
